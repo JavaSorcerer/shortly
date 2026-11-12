@@ -37,7 +37,7 @@ public class RedirectService {
         return linkQueryPort.findActiveById(id)
                 .map(view -> {
                     Instant expiresAt = view.expiresAt();
-                    if (expiresAt != null && expiresAt.isBefore(Instant.now(clock))) {
+                    if (expiresAt != null && !expiresAt.isAfter(Instant.now(clock))) {
                         return ResolveResult.expired();
                     }
                     return ResolveResult.found(view.url());

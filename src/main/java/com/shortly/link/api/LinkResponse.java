@@ -18,7 +18,7 @@ public record LinkResponse(
         LinkStatus status) {
 
     public static LinkResponse from(LinkInfo info, String shortCode, String shortUrl) {
-        return new LinkResponse(info.id(), info.url(), shortUrl, info.url(),
+        return new LinkResponse(info.id(), shortCode, shortUrl, info.url(),
                 info.createdAt(), info.expiresAt(), info.status());
     }
 }

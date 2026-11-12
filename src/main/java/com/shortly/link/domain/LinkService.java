@@ -4,7 +4,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.time.Clock;
 import java.time.Instant;
-import java.time.temporal.ChronoUnit;
+import java.time.ZoneOffset;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -114,7 +114,9 @@ public class LinkService {
         if (!expiresAt.isAfter(now)) {
             throw new InvalidUrlException("expiresAt must be in the future");
         }
-        Instant maxAllowed = now.plus(1, ChronoUnit.YEARS);
+        // Calendar arithmetic (1 calendar year, not 365 days) — Instant does not
+        // support ChronoUnit.YEARS, so convert via ZonedDateTime (requirements §4).
+        Instant maxAllowed = now.atZone(ZoneOffset.UTC).plusYears(1).toInstant();
         if (expiresAt.isAfter(maxAllowed)) {
             throw new InvalidUrlException("expiresAt must not be later than 1 year after creation");
         }
@@ -126,6 +128,7 @@ public class LinkService {
     }
 
     private boolean isExpired(Link link) {
-        return link.getExpiresAt() != null && link.getExpiresAt().isBefore(Instant.now(clock));
+        Instant expiresAt = link.getExpiresAt();
+        return expiresAt != null && !expiresAt.isAfter(Instant.now(clock));
     }
 }
