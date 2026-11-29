@@ -6,6 +6,8 @@ Shortly is a high-performance URL shortener built with Java and Spring Boot.
 
 The project is developed as a modular monolith. Its primary performance-critical operation is URL redirection.
 
+In the docs folder we have documentation of project. You should rely on these and update docs accordingly to changes that you're doing.
+
 ## Technology Stack
 
 - Java 21

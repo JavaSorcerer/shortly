@@ -32,6 +32,7 @@ link ──X── redirect   (no reverse dependency)
 | Database | PostgreSQL 17 — the single source of truth |
 | Migrations | Flyway |
 | Build | Maven (wrapper) |
+| Code generation | Lombok — entity accessors only (`@Getter`, `@NoArgsConstructor`); DTOs are Java records |
 | Testing | JUnit 5, Mockito, Testcontainers (PostgreSQL) |
 | Environment | Docker Compose (`postgres:17`) |
 
@@ -117,17 +118,17 @@ Notes:
 com.shortly
 ├── ShortlyApplication.java
 ├── link/                        // link management (owns the table)
-│   ├── api/                     // REST layer
+│   ├── api/                     // REST layer — immutable DTO records
 │   │   ├── LinkController.java      // POST /api/v1/links, GET/DELETE /api/v1/links/{code}
-│   │   ├── CreateLinkRequest.java   // immutable DTO with Bean Validation
-│   │   └── LinkResponse.java        // immutable DTO
+│   │   ├── CreateLinkRequest.java   // DTO with Bean Validation
+│   │   └── LinkResponse.java        // DTO
 │   ├── domain/
 │   │   ├── LinkService.java         // business logic, transaction boundaries
 │   │   ├── LinkQueryService.java    // read-only port for other modules (find active by id)
 │   │   ├── LinkNotFoundException.java
 │   │   └── InvalidUrlException.java
 │   └── persistence/
-│       ├── Link.java                // JPA entity (never leaves the module)
+│       ├── Link.java                // JPA entity, Lombok @Getter (never leaves the module)
 │       └── LinkRepository.java      // Spring Data JPA
 ├── redirect/                    // redirection (read-only)
 │   ├── api/
@@ -158,7 +159,7 @@ filtering implicit and prevents accidental physical deletes via repository metho
 | `LinkController` | HTTP in/out, delegation to the service, DTO mapping. No business logic |
 | `LinkService` | Semantic URL validation, create (with ≤ 1 year expiry rule), read, soft delete (stamps `deleted_at`), ACTIVE/EXPIRED status computation. `@Transactional` on explicit boundaries; read paths use `@Transactional(readOnly = true)` |
 | `LinkRepository` | Spring Data JPA: save, findById (soft-deleted rows invisible via `@SQLRestriction`). No delete methods exposed |
-| `Link` | Mapping to `short_link`; sequence-based ID; `@SQLRestriction("deleted_at IS NULL")` |
+| `Link` | Mapping to `short_link`; sequence-based ID; `@SQLRestriction("deleted_at IS NULL")`. Lombok `@Getter` for accessors; `@EqualsAndHashCode`/`@ToString` deliberately omitted (ID-based equality on JPA entities is an anti-pattern) |
 | `RedirectController` | `GET /{code}`: maps the service result to 302/404/410 and the `Location` header |
 | `RedirectService` | Base62 decode (malformed or non-canonical code → NOT_FOUND), lookup, expiry check; returns FOUND(url) / NOT_FOUND / EXPIRED. Read-only, `@Transactional(readOnly = true)` |
 | `Base62Codec` | Encoding/decoding, stateless; exposes a canonical-form check used by redirect |

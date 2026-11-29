@@ -11,6 +11,10 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.SequenceGenerator;
 import jakarta.persistence.Table;
 
+import lombok.AccessLevel;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+
 import org.hibernate.annotations.SQLRestriction;
 
 /**
@@ -19,10 +23,16 @@ import org.hibernate.annotations.SQLRestriction;
  * <p>Soft delete: {@code @SQLRestriction} hides deleted rows from every Hibernate query;
  * {@link #markDeleted(Instant)} stamps {@code deleted_at} and the row stays in the table.
  * Rows are never physically removed by the application.
+ *
+ * <p>Lombok provides the accessors ({@code @Getter}); {@code @EqualsAndHashCode} and
+ * {@code @ToString} are deliberately omitted — ID-based equality on JPA entities is an
+ * anti-pattern.
  */
 @Entity
 @Table(name = "short_link")
 @SQLRestriction("deleted_at IS NULL")
+@Getter
+@NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Link {
 
     @Id
@@ -41,12 +51,6 @@ public class Link {
 
     @Column(name = "deleted_at")
     private Instant deletedAt;
-
-    /**
-     * Required by JPA; application code must use {@link #Link(String, Instant, Instant)}.
-     */
-    protected Link() {
-    }
 
     public Link(String url, Instant expiresAt, Instant createdAt) {
         this.url = url;
@@ -68,25 +72,5 @@ public class Link {
 
     public void markDeleted(Instant deletedAt) {
         this.deletedAt = deletedAt;
-    }
-
-    public Long getId() {
-        return id;
-    }
-
-    public String getUrl() {
-        return url;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public Instant getExpiresAt() {
-        return expiresAt;
-    }
-
-    public Instant getDeletedAt() {
-        return deletedAt;
     }
 }
