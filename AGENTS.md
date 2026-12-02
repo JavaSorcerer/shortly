@@ -22,7 +22,16 @@ In the docs folder we have documentation of project. You should rely on these an
 - Testcontainers
 - Docker Compose
 
-Redis, Caffeine, Kafka, Prometheus, Grafana and k6 are planned for future development stages. Do not introduce them unless explicitly requested.
+Caffeine, Micrometer/Prometheus, Grafana and k6 are approved for the current
+Performance & Observability phase (docs/requirements.md, Phase 1.0). Redis and Kafka
+remain future development stages. Do not introduce any dependency that is not listed
+here or explicitly requested.
+
+## Performance Reporting Rules
+
+- Never record, claim or publish performance numbers without an actual measurement.
+- Always label performance values explicitly as "measured baseline" or "target".
+- Record the test environment (hardware, OS, database setup) with every baseline.
 
 ## Architecture Decisions
 
@@ -103,3 +112,15 @@ The initial MVP includes:
 - Expiration support.
 - Base62 ID encoding and decoding.
 - Consistent error responses.
+
+The current phase (Phase 1.0 — Performance & Observability) adds:
+
+- k6 load testing (redirect + create scenarios) and a measured performance baseline.
+- Actuator + Micrometer metrics with a Prometheus endpoint and a Grafana dashboard.
+- Caffeine caching of redirect lookups, justified by baseline measurements.
+- Database access-path inspection (SQL, query plans, indexes, HikariCP), changes only
+  when justified by evidence.
+
+Out of scope: Kafka/click analytics, Redis, custom short codes, authentication, web UI,
+rate limiting, batch API, QR codes, microservices, Kubernetes, distributed tracing,
+background cleanup, and any new business functionality.
