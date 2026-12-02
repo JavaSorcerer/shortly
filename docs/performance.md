@@ -40,33 +40,48 @@ Planned artifacts (created in task P3, run in P4):
 | File | Scenario | Notes |
 |------|----------|-------|
 | `perf/k6/redirect.js` | `GET /{code}` — priority workload | `setup()` pre-creates links via `POST /api/v1/links` and passes their short codes to the test; VUs iterate the prepared code set |
-| `perf/k6/create.js` | `POST /api/v1/links` | unique URL per request |
+| `perf/k6/create.js` | `POST /api/v1/links` | unique URL per request; each iteration is a real INSERT, so the dataset grows — keep runs short or clean the DB between runs |
 
 Configuration contract:
 
 - Load level and duration come from environment variables (`BASE_URL`, `RATE`,
-  `DURATION`, `PRE_ALLOCATED_VUS`, …) with safe defaults, so different concurrency
-  levels can be tested without editing the scripts.
-- Redirect scenario supports constant-arrival-rate and ramping-arrival-rate profiles;
-  arrival-rate executor is preferred over open-loop VU count so client saturation does
-  not distort latency measurements.
+  `DURATION`, `PRE_ALLOCATED_VUS`, `PROFILE`, `RAMP_STAGES`, `SETUP_LINKS`,
+  `K6_RESULTS_DIR`) with safe defaults, so different concurrency levels can be
+  tested without editing the scripts.
+- Redirect scenario supports constant-arrival-rate (default) and
+  `PROFILE=ramping` profiles; arrival-rate executor is preferred over open-loop
+  VU count so client saturation does not distort latency measurements. With
+  `PROFILE=ramping`, stages are `RAMP_STAGES="15s:100,30s:200"` (duration:target).
 - Measured output: `http_reqs` (throughput), `http_req_duration` percentiles
   p50/p95/p99 (`summaryTrendStats`), `http_req_failed` plus non-2xx/3xx checks
-  (error rate), per-scenario custom counters where useful.
-- `handleSummary` writes a JSON summary into `perf/results/` (gitignored).
+  (error rate), `dropped_iterations` (capacity signal), per-scenario custom
+  counters where useful.
+- Both scripts expose a `checks` threshold `rate>0.99`: a run with more than 1%
+  failed requests exits non-zero so a broken run cannot be mistaken for a result.
+- `handleSummary` writes a JSON summary into `perf/results/` (gitignored) and a
+  human-readable summary to stdout.
 
-Execution (final commands documented in task P3):
+Execution (P4 baseline commands; run from the repo root, app + PostgreSQL up):
 
 ```bash
-# via Docker (no local k6 install needed)
-docker run --rm -i grafana/k6 run - < perf/k6/redirect.js
+# via Docker (no local k6 install needed); mount the repo so summaries
+# land in perf/results/. PowerShell uses ${PWD} instead of %cd%.
+docker run --rm -i -v "%cd%:/scripts" -w /scripts \
+  grafana/k6 run perf/k6/redirect.js
+docker run --rm -i -v "%cd%:/scripts" -w /scripts \
+  grafana/k6 run perf/k6/create.js
+
 # or a local k6 installation
 k6 run perf/k6/redirect.js
+k6 run perf/k6/create.js
+
+# example: different load level and ramping profile
+RATE=400 DURATION=1m PROFILE=ramping k6 run perf/k6/redirect.js
 ```
 
 The application under test must be running against docker-compose PostgreSQL
-(`docker compose up -d`, `mvnw spring-boot:run`). Load tests are never part of
-`mvnw verify`.
+(`docker compose up -d postgres`, `mvnw spring-boot:run`). Load tests are never
+part of `mvnw verify`.
 
 ## 3. Measured baseline (pre-optimization)
 
