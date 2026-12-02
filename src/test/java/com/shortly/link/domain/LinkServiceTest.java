@@ -12,10 +12,12 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 import java.util.Optional;
+import java.util.stream.Stream;
 
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.ObjectProvider;
 
 import com.shortly.link.persistence.Link;
 import com.shortly.link.persistence.LinkRepository;
@@ -33,7 +35,19 @@ class LinkServiceTest {
         linkRepository = mock(LinkRepository.class);
         clock = mock(Clock.class);
         when(clock.instant()).thenReturn(NOW);
-        linkService = new LinkService(linkRepository, clock);
+        // cache absent: ObjectProvider resolves to nothing, same as disabled cache
+        ObjectProvider<CachedLinkQueryService> noCache = new ObjectProvider<>() {
+            @Override
+            public CachedLinkQueryService getIfAvailable() {
+                return null;
+            }
+
+            @Override
+            public Stream<CachedLinkQueryService> stream() {
+                return Stream.empty();
+            }
+        };
+        linkService = new LinkService(linkRepository, clock, noCache);
     }
 
     @Test

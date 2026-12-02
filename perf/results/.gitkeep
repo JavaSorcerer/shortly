@@ -1,0 +1,3 @@
+# Keep perf/results/ in git so k6's handleSummary can write JSON run summaries
+# here from inside a container (see docs/performance.md section 2). Summaries
+# themselves are gitignored.

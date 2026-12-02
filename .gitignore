@@ -31,3 +31,7 @@ build/
 
 ### VS Code ###
 .vscode/
+
+### Performance results (k6 summaries, task P3/P4) ###
+perf/results/*
+!perf/results/.gitkeep

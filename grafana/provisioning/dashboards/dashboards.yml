@@ -1,0 +1,13 @@
+# Provisioned dashboard provider (docs/architecture.md 6a.1): the dashboard JSON
+# from /grafana/dashboards is loaded automatically, no manual UI import.
+apiVersion: 1
+
+providers:
+  - name: "Shortly dashboards"
+    orgId: 1
+    folder: "Shortly"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 10
+    options:
+      path: /var/lib/grafana/dashboards

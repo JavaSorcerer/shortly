@@ -1,6 +1,12 @@
-# Shortly — Requirements (MVP)
+# Shortly — Requirements (MVP + Phase 1.0)
 
-Version: 0.1 | Date: 2026-11-12 | Status: Approved draft
+Version: 0.2 | Date: 2026-12-02 | Status: Approved
+
+Changelog:
+
+- 0.1 (2026-11-12): MVP requirements (FR-01..FR-04, NFR-01..NFR-08) — approved draft.
+- 0.2 (2026-12-02): Added **Phase 1.0 — Performance & Observability** (§6a: FR-P1..FR-P4,
+  §6b: NFR-09..NFR-11); restructured §7. All MVP requirements are unchanged.
 
 ## 1. Purpose
 
@@ -195,7 +201,7 @@ layer. Business logic never lives in controllers.
 | Unsupported Content-Type | 415 |
 | Internal error (logged, no details exposed) | 500 |
 
-## 6. Non-Functional Requirements
+## 6. Non-Functional Requirements (MVP)
 
 | ID | Requirement |
 |----|-------------|
@@ -208,12 +214,111 @@ layer. Business logic never lives in controllers.
 | NFR-07 | Testability: unit tests plus Testcontainers PostgreSQL integration tests; H2 is not used as a PostgreSQL substitute. |
 | NFR-08 | API consistency: JSON UTF-8, RFC 7807 errors, `/api/v1` version prefix. |
 
-## 7. Out of Scope (MVP)
+Note: NFR-01's p95 ≤ 50 ms remains a **draft target**. Phase 1.0 measures the actual
+baseline first (see §6a, FR-P1); the target is only treated as a requirement after it
+has been compared against measured numbers.
 
-Authentication and users; custom short codes; click counting and analytics; caching
-(Redis/Caffeine); event streaming (Kafka); metrics (Prometheus/Grafana); load testing
-tooling (k6); rate limiting; web UI; batch API; QR codes; background cleanup of expired
-or soft-deleted links.
+Note (Phase 1.0, NFR-02): the redirect cache (FR-P3) introduces derived, evictable
+in-process state. "Stateless" remains true in the sense that PostgreSQL is the only
+source of truth, but multi-instance redirect consistency becomes bounded by the cache
+TTL (see FR-P3 and NFR-10) instead of being absolute.
+
+## 6a. Phase 1.0 — Performance & Observability (approved scope)
+
+Status: approved for implementation. The MVP (§2–§5) is complete and unchanged by this
+phase. Items here were previously listed in §7 (out of scope for the MVP) and are now
+explicitly approved. Everything else in §7 remains out of scope.
+
+### FR-P1. Performance baseline (k6)
+
+- k6 scenarios for **redirect** (priority workload) and **link creation**.
+- Redirect scenario pre-creates links via the public API in its setup phase.
+- Configurable load level (arrival rate / concurrency) and duration via k6 options or
+  environment variables; support at least constant and ramped arrival-rate profiles.
+- Measure: throughput, client-side latency percentiles **p50 / p95 / p99**, and error
+  rate (transport failures plus responses outside the statuses the scenario defines as
+  expected — e.g. for the redirect scenario 302 counts as success, while 404/410 may be
+  legitimate domain responses of a specific test case and 5xx always counts as an error).
+- Results are reported per scenario with a documented environment description
+  (hardware, OS, PostgreSQL setup, application configuration).
+- The **baseline is recorded before any performance optimization is introduced**; no
+  performance result may be stated without a corresponding measurement.
+
+### FR-P2. Observability
+
+- Spring Boot Actuator with Micrometer; Prometheus registry exposing
+  `GET /actuator/prometheus` (Prometheus text format).
+- Exposed management endpoints: **`health`** and **`prometheus`** only. Sensitive
+  endpoints (env, heapdump, loggers, mappings, threaddump, …) stay disabled.
+- Grafana dashboard with provisioned datasource covering: HTTP request rate; HTTP
+  response latency (p50/p95/p99); HTTP error rate (4xx/5xx); JVM memory; garbage
+  collection; HikariCP connection pool (active/idle/pending/max).
+- `http_server_requests` collects latency histograms (percentile-approximation-ready
+  bucket histograms), so quantiles are computable server-side in Prometheus.
+- Dashboard and Prometheus scraping configuration are committed to the repository and
+  runnable via Docker Compose without manual UI steps.
+
+### FR-P3. Redirect caching (Caffeine)
+
+**Status: implemented (2026-12-02, P5).** Originally approved conditionally on the P4
+baseline showing the redirect lookup as a measurable bottleneck; the measured baseline
+did **not** show a bottleneck (docs/performance.md §4a) and the project owner explicitly
+chose to implement the cache regardless. Caffeine is a local, in-process cache; Redis
+remains out of scope. The cache can be disabled by configuration, which restores the
+measured baseline behavior exactly.
+
+- Cache **only** the redirect lookup path (active-link read by ID); the create, info and
+  delete paths stay uncached.
+- Configurable TTL and configurable maximum cache size (application properties).
+- Expired links: expiry is evaluated per request against the injectable `Clock`, even on
+  a cache hit — a cached link that passes its `expiresAt` resolves to **410**, never 302.
+- Soft-deleted links: deletion evicts the link's cache entry; a deleted link resolves to
+  **404** after deletion.
+- Absent links (unknown/malformed codes, not-yet-created IDs) are **never cached**
+  (negative caching would wrongly 404 future IDs: IDs are never reused, but any client
+  can probe a not-yet-assigned ID today).
+- Empty lookup results are never cached, so even a lost eviction can only degrade to a
+  cache miss, never to a stale redirect.
+- Cache behavior and invalidation are covered by unit and integration tests.
+- Cache hit/miss/eviction statistics are exported to Micrometer and visible in Grafana.
+- The cache can be disabled by configuration for baseline/comparison runs.
+- **Documented limitation (multi-instance):** in a multi-instance deployment, deletion on
+  one instance does not evict other instances' entries; other instances may serve a
+  deleted link until the TTL elapses. This is accepted for this phase; a shared cache
+  (e.g. Redis) is a future-stage remedy and stays out of scope here.
+
+### FR-P4. Database performance (evidence-driven)
+
+- Inspect and document the redirect access path: generated SQL, number of queries per
+  request, PostgreSQL execution plan, existing indexes, HikariCP configuration.
+- Schema or query changes are made **only** when justified by measurements or a clear
+  technical reason documented in the performance report.
+- Any schema change ships as a new Flyway migration; already-applied migrations are
+  never modified.
+
+### 6a.1 Previously out of scope, now approved by Phase 1.0
+
+The following items were "out of scope (MVP)" in version 0.1 and are approved **only
+within the boundaries described above**: load-test tooling (k6), metrics (Prometheus,
+Grafana, Micrometer) and redirect caching (Caffeine, local only).
+
+## 6b. Non-Functional Requirements (Phase 1.0)
+
+| ID | Requirement |
+|----|-------------|
+| NFR-09 | Minimal management surface: only `health` and `prometheus` actuator endpoints are exposed; no sensitive endpoint is publicly reachable. |
+| NFR-10 | Cache consistency contract: single-instance deletion is reflected immediately; multi-instance staleness is bounded by the cache TTL and documented. |
+| NFR-11 | Honest reporting: measured baselines and targets are always distinguished; no performance claim without a recorded measurement (see also AGENTS.md). |
+
+## 7. Out of Scope (MVP and Phase 1.0)
+
+Authentication and users; custom short codes; click counting and analytics; event
+streaming (Kafka); Redis or any distributed cache; rate limiting; web UI; batch API;
+QR codes; background cleanup of expired or soft-deleted links; microservices;
+Kubernetes; distributed tracing.
+
+Items approved by Phase 1.0 (k6, Prometheus/Grafana/Micrometer, Caffeine) were moved
+from this list to §6a and are no longer out of scope.
 
 ### Known limitation: reserved paths
 

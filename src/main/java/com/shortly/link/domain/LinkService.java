@@ -6,8 +6,11 @@ import java.time.Clock;
 import java.time.Instant;
 import java.time.ZoneOffset;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import com.shortly.link.persistence.Link;
 import com.shortly.link.persistence.LinkRepository;
@@ -25,10 +28,13 @@ public class LinkService {
 
     private final LinkRepository linkRepository;
     private final Clock clock;
+    private final ObjectProvider<CachedLinkQueryService> redirectCache;
 
-    public LinkService(LinkRepository linkRepository, Clock clock) {
+    public LinkService(LinkRepository linkRepository, Clock clock,
+            ObjectProvider<CachedLinkQueryService> redirectCache) {
         this.linkRepository = linkRepository;
         this.clock = clock;
+        this.redirectCache = redirectCache;
     }
 
     @Transactional
@@ -49,12 +55,35 @@ public class LinkService {
     /**
      * Soft delete: stamps {@code deleted_at}; the row stays in the table
      * (docs/requirements.md FR-04). Unknown or already-deleted link → 404.
+     * The redirect cache entry is evicted after the delete commits, so a deleted
+     * link resolves to 404 immediately (docs/architecture.md §6b.3).
      */
     @Transactional
     public void deleteByCode(String code) {
         Link link = findActiveLink(code);
         link.markDeleted(Instant.now(clock));
         linkRepository.save(link);
+        evictAfterCommit(link.getId());
+    }
+
+    /**
+     * Cache eviction must not fire on rollback, and firing before commit would let a
+     * concurrent read re-cache the still-active row between eviction and commit;
+     * therefore it is deferred to after-commit. No-op when the cache is disabled
+     * (no decorator bean exists).
+     */
+    private void evictAfterCommit(Long id) {
+        Runnable evict = () -> redirectCache.ifAvailable(cache -> cache.evict(id));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    evict.run();
+                }
+            });
+        } else {
+            evict.run();
+        }
     }
 
     private Link findActiveLink(String code) {

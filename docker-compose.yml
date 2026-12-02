@@ -11,5 +11,32 @@ services:
     volumes:
       - postgres_data:/var/lib/postgresql/data
 
+  # Phase 1.0 monitoring stack (docs/architecture.md 6a).
+  # The application itself runs on the host (mvnw spring-boot:run);
+  # host.docker.internal lets Prometheus reach the host's port 8080.
+  prometheus:
+    image: prom/prometheus:v3.9.1
+    container_name: shortly-prometheus
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+
+  grafana:
+    image: grafana/grafana:12.3.1
+    container_name: shortly-grafana
+    ports:
+      - "3000:3000"
+    environment:
+      # dev convenience only: anonymous viewer for http://localhost:3000
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+      GF_AUTH_DISABLE_LOGIN_FORM: "true"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./grafana/dashboards:/var/lib/grafana/dashboards:ro
+
 volumes:
   postgres_data:
