@@ -173,12 +173,13 @@ Notes:
   therefore break down by `status` so operational errors (5xx) are distinguishable from
   expected domain responses (404/410).
 
-## 6b. Redirect Caching Architecture (Phase 1.0, target)
+## 6b. Redirect Caching Architecture (Phase 1.0)
 
-**Status: approved conditionally — implementation starts only after the k6 baseline
-demonstrates the redirect DB lookup is a measurable bottleneck** (development plan P4
-decision gate). Design constraints and the correctness argument were reviewed and
-approved with the requirements (FR-P3).
+**Status: implemented (P5, 2026-12-02).** The P4 decision gate measured the baseline and
+found the redirect lookup **not** to be a bottleneck (docs/performance.md §4a); the
+project owner explicitly chose to implement the cache regardless. The cache can be
+disabled via configuration for baseline/comparison runs. Design constraints and the
+correctness argument were reviewed and approved with the requirements (FR-P3).
 
 ### 6b.1 Placement: link module decorator
 
@@ -200,13 +201,14 @@ Rationale: the only link mutation is soft delete, which lives in `link`. A cache
 
 ### 6b.2 Configuration
 
-| Property | Meaning | Default (proposed) |
+| Property | Meaning | Default (implemented) |
 |----------|---------|--------------------|
 | `shortly.cache.redirect.enabled` | master switch (off → direct port, baseline behavior) | `true` |
-| `shortly.cache.redirect.ttl` | entry TTL | `5m` |
-| `shortly.cache.redirect.max-size` | maximum entries | `10000` |
+| `shortly.cache.redirect.ttl` | entry TTL (`expireAfterWrite`) | `5m` |
+| `shortly.cache.redirect.max-size` | maximum entries (`maximumSize`) | `10000` |
 
-(Exact defaults will be finalized during implementation and recorded here.)
+These defaults are set in `application.properties` and implemented in
+`RedirectCacheConfig` (with the same values as in-code fallbacks).
 
 ### 6b.3 Correctness rules (mirrors FR-P3)
 
@@ -270,9 +272,11 @@ com.shortly
 │       └── GlobalExceptionHandler.java  // uniform problem+json responses
 ```
 
-Phase 1.0 (target) adds to this structure: `CachedLinkQueryService` (a `LinkQueryPort`
-decorator with the Caffeine cache) and a small cache configuration class, both in
-`link/domain` — see §6b. No changes to the redirect module.
+Phase 1.0 (implemented) adds to this structure: `CachedLinkQueryService` (the
+`LinkQueryPort` decorator with the Caffeine cache), `RedirectCacheConfig` and
+`RedirectCacheProperties` — all in `link/domain`, see §6b. No changes to the redirect
+module. Eviction is wired into `LinkService.deleteByCode` (after-commit, so a rollback
+never evicts and a concurrent read cannot re-cache the still-active row).
 
 JPA entities never reach the REST layer: controllers work exclusively with DTOs (records).
 Domain exceptions live in the owning module (`link/domain`); `shared/error` holds only the
@@ -348,12 +352,13 @@ Phase 1.0 changes and additions:
 
 - The Actuator starter is already present; Phase 1.0 widens exposure from `health` to
   `health, prometheus` (NFR-09). All other endpoints stay unexposed.
-- **Caching (once enabled):** a cached redirect may be served after deletion on other
+- **Caching (implemented, P5):** a cached redirect may be served after deletion on other
   instances for up to the cache TTL (single-instance deletion stays correct via
-  eviction, see §6b.4); Redis is deliberately deferred.
+  after-commit eviction, see §6b.4); Redis is deliberately deferred.
 - With the cache enabled, a redirect performs **0 queries on a hit, 1 query on a miss**;
-  without it, always exactly 1. This is the measurable hypothesis the k6 baseline and
-  post-cache runs verify (never claimed without measurements, NFR-11).
+  without it, always exactly 1. **Measured (2026-12-02, docs/performance.md §5):**
+  99.8 % hit rate under a 1000 req/s run, p50/p95/p99 dropped ≈42–53 % across the
+  200–1000 req/s matrix, HikariCP max active connections 2 → 1.
 - Management endpoints are on the same HTTP port as the API (no security layer exists
   yet); isolating them on a separate port is future hardening.
 - k6 load tests run manually on developer hardware; baseline numbers are indicative for

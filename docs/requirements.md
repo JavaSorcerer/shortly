@@ -260,9 +260,12 @@ explicitly approved. Everything else in §7 remains out of scope.
 
 ### FR-P3. Redirect caching (Caffeine)
 
-Approved **conditionally**: implementation starts only after the FR-P1 baseline shows
-the redirect lookup is a measurable bottleneck (decision gate in the development plan).
-Caffeine is a local, in-process cache; Redis must not be introduced in this phase.
+**Status: implemented (2026-12-02, P5).** Originally approved conditionally on the P4
+baseline showing the redirect lookup as a measurable bottleneck; the measured baseline
+did **not** show a bottleneck (docs/performance.md §4a) and the project owner explicitly
+chose to implement the cache regardless. Caffeine is a local, in-process cache; Redis
+remains out of scope. The cache can be disabled by configuration, which restores the
+measured baseline behavior exactly.
 
 - Cache **only** the redirect lookup path (active-link read by ID); the create, info and
   delete paths stay uncached.
