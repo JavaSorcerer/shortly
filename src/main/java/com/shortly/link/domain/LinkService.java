@@ -73,16 +73,17 @@ public class LinkService {
      * (no decorator bean exists).
      */
     private void evictAfterCommit(Long id) {
-        if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            redirectCache.ifAvailable(cache -> cache.evict(id));
-            return;
+        Runnable evict = () -> redirectCache.ifAvailable(cache -> cache.evict(id));
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    evict.run();
+                }
+            });
+        } else {
+            evict.run();
         }
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCommit() {
-                redirectCache.ifAvailable(cache -> cache.evict(id));
-            }
-        });
     }
 
     private Link findActiveLink(String code) {

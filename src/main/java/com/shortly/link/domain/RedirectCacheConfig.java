@@ -26,18 +26,16 @@ import org.springframework.context.annotation.Primary;
 @ConditionalOnProperty(prefix = "shortly.cache.redirect", name = "enabled", havingValue = "true", matchIfMissing = true)
 public class RedirectCacheConfig {
 
-    private static final String METRIC_PREFIX = "cache.redirect";
-
     @Bean
     @Primary
     LinkQueryPort cachedLinkQueryService(LinkQueryService delegate,
             RedirectCacheProperties properties,
             MeterRegistry meterRegistry) {
-        Caffeine<Object, Object> builder = Caffeine.newBuilder()
+        Cache<Long, LinkView> cache = Caffeine.newBuilder()
                 .expireAfterWrite(properties.ttl() != null ? properties.ttl() : Duration.ofMinutes(5))
                 .maximumSize(properties.maxSize() != null ? properties.maxSize() : 10_000L)
-                .recordStats();
-        Cache<Long, LinkView> cache = builder.build();
+                .recordStats()
+                .build();
 
         CaffeineCacheMetrics.monitor(meterRegistry, cache, "redirect", new String[0]);
 

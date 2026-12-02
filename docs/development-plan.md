@@ -74,9 +74,7 @@ Notes:
 
 - k6 runs are **manual evidence**, not part of `mvnw verify`.
 - P4 is the only place where the P5 decision is made; the cache is not added "because it
-  is in the phase description" but because the baseline justifies it. In this instance
-  the gate outcome was overridden by an explicit owner decision, which is documented in
-  the performance report rather than silently ignored.
+  is in the phase description" but because the baseline justifies it.
 - No Flyway migration is expected in this phase; any deviation must be evidence-backed
   and reviewed before implementation.
 - Measurement hygiene (AGENTS.md): every recorded number carries a date, environment
