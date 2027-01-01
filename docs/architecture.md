@@ -1,6 +1,6 @@
 # Shortly — Architecture (MVP + Phase 1.0)
 
-Version: 0.2 | Date: 2026-12-02 | Status: Approved
+Version: 0.3 | Date: 2027-01-01 | Status: Approved
 
 Changelog:
 
@@ -9,6 +9,8 @@ Changelog:
   port/adapter structure; added §6a (Observability) and §6b (Redirect caching) for
   Phase 1.0; §10 limitations updated. Sections §2–§9 keep their numbering; Phase 1.0
   additions are marked "(Phase 1.0, target)" until implemented.
+- 0.3 (2027-01-01): Added §6c (CORS for the separate `shortly-front` client), package
+  structure entry and a §10 note. No changes to the API, redirect or caching design.
 
 ## 1. Overall Style: Modular Monolith
 
@@ -233,6 +235,34 @@ These defaults are set in `application.properties` and implemented in
   `Clock` reading per request — TTL staleness only affects the URL/deleted state, never
   the expiry decision.
 
+## 6c. CORS for the Separate Frontend (shortly-front)
+
+**Status: implemented (2027-01-01).** The browser UI lives in the separate project
+`shortly-front` (React + Vite, dev server `http://localhost:5173`), so the management API
+must be reachable cross-origin (docs/requirements.md §3.6).
+
+### 6c.1 Components
+
+| Component | Responsibility |
+|-----------|----------------|
+| `shared.config.CorsProperties` | `@ConfigurationProperties(prefix = "shortly.cors")` record: `List<String> allowedOrigins` |
+| `shared.config.CorsConfig` | `WebMvcConfigurer#addCorsMappings` on `/api/**`: methods `GET, POST, DELETE`, headers `Content-Type, Accept`, `maxAge 3600`, no credentials; falls back to `http://localhost:5173` when the property is unset |
+
+### 6c.2 Configuration
+
+| Property | Meaning | Default |
+|----------|---------|---------|
+| `shortly.cors.allowed-origins` | comma-separated list of origins allowed to call `/api/**` | `http://localhost:5173` |
+
+### 6c.3 Rules
+
+- Only `/api/**` is CORS-enabled. `GET /{code}` is reached by browser navigation (no CORS
+  involved) and `/actuator/**` stays same-origin.
+- The origin allow-list is explicit; wildcards and credentials are never used.
+- CORS is a browser mechanism, not an access control: it adds no authentication.
+- The configuration lives in `shared/config`, which keeps it independent of the `link`
+  and `redirect` modules (they are unaware of the frontend).
+
 ## 7. Java Package Structure
 
 ```
@@ -267,7 +297,9 @@ com.shortly
 │   ├── base62/
 │   │   └── Base62Codec.java         // pure encode/decode functions
 │   ├── config/
-│   │   └── ClockConfig.java         // UTC Clock bean (testable expiry logic)
+│   │   ├── ClockConfig.java         // UTC Clock bean (testable expiry logic)
+│   │   ├── CorsConfig.java          // CORS for shortly-front on /api/** (§6c)
+│   │   └── CorsProperties.java      // shortly.cors.allowed-origins
 │   └── error/
 │       └── GlobalExceptionHandler.java  // uniform problem+json responses
 ```
@@ -363,3 +395,12 @@ Phase 1.0 changes and additions:
   yet); isolating them on a separate port is future hardening.
 - k6 load tests run manually on developer hardware; baseline numbers are indicative for
   relative comparisons (before/after), not absolute capacity figures.
+
+Frontend support (2027-01-01):
+
+- The browser UI is the separate `shortly-front` project; the backend only adds CORS for
+  `/api/**` (§6c). Any additional origin (for example a deployed frontend) must be added
+  to `shortly.cors.allowed-origins`; a cross-origin deployment is not configured out of
+  the box.
+- Short URLs are still served by the backend from the root path (`shortly.base-url`), so
+  the frontend origin can be hosted independently without affecting redirects.

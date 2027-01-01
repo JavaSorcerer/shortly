@@ -48,6 +48,13 @@ curl -X DELETE -i http://localhost:8080/api/v1/links/21   # → 204
 Errors use RFC 7807 (`application/problem+json`): 400 invalid input,
 404 unknown/malformed/deleted code, 410 expired link.
 
+## Frontend
+
+The browser client is the separate [`shortly-front`](../shortly-front) project
+(React + TypeScript + Vite, dev server `http://localhost:5173`). The backend enables
+CORS for `/api/**` from the origins in `shortly.cors.allowed-origins`
+(default `http://localhost:5173`); short links themselves stay backend-served.
+
 ## Getting started
 
 ```bash

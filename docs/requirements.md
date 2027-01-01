@@ -1,12 +1,14 @@
 # Shortly — Requirements (MVP + Phase 1.0)
 
-Version: 0.2 | Date: 2026-12-02 | Status: Approved
+Version: 0.3 | Date: 2027-01-01 | Status: Approved
 
 Changelog:
 
 - 0.1 (2026-11-12): MVP requirements (FR-01..FR-04, NFR-01..NFR-08) — approved draft.
 - 0.2 (2026-12-02): Added **Phase 1.0 — Performance & Observability** (§6a: FR-P1..FR-P4,
   §6b: NFR-09..NFR-11); restructured §7. All MVP requirements are unchanged.
+- 0.3 (2027-01-01): Added §3.6 CORS for the separate `shortly-front` client; clarified
+  §7 (the backend still serves no web UI). No API contract changes.
 
 ## 1. Purpose
 
@@ -152,6 +154,21 @@ Expired link → `410 Gone` (problem+json). Unknown, malformed, or non-canonical
   "instance": "/api/v1/links/21"
 }
 ```
+
+### 3.6 CORS for the separate frontend client
+
+The web UI is a separate project (`shortly-front`) running on its own origin. The backend
+supports it with a minimal, allow-list CORS configuration:
+
+- Cross-origin access is enabled **only for the management API** (`/api/**`), for the
+  methods `GET`, `POST`, `DELETE` and the request headers `Content-Type`, `Accept`.
+- Allowed origins come from the comma-separated property
+  `shortly.cors.allowed-origins` (default `http://localhost:5173`, the frontend dev
+  server). Wildcard origins and credentials are not used.
+- Redirects (`GET /{code}`) are browser navigations and actuator endpoints
+  (`/actuator/**`) stay same-origin; neither is CORS-enabled.
+- CORS is a browser mechanism only: it does not add authentication or restrict
+  non-browser clients (NFR-06 still applies — no auth in the current scope).
 
 ## 4. URL Validation Rules
 
@@ -313,7 +330,8 @@ Grafana, Micrometer) and redirect caching (Caffeine, local only).
 ## 7. Out of Scope (MVP and Phase 1.0)
 
 Authentication and users; custom short codes; click counting and analytics; event
-streaming (Kafka); Redis or any distributed cache; rate limiting; web UI; batch API;
+streaming (Kafka); Redis or any distributed cache; rate limiting; web UI served by the
+backend (the separate `shortly-front` client consumes the API — see §3.6); batch API;
 QR codes; background cleanup of expired or soft-deleted links; microservices;
 Kubernetes; distributed tracing.
 

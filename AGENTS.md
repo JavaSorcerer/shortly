@@ -96,7 +96,9 @@ For every non-trivial task:
 
 - Do not implement future development stages prematurely.
 - Do not introduce microservices.
-- Do not add authentication or frontend functionality in the MVP.
+- Do not add authentication. The frontend lives in the separate `shortly-front` project;
+  in this backend only CORS for `/api/**` (`shortly.cors.allowed-origins`,
+  docs/architecture.md §6c) is allowed for it.
 - Do not change architectural decisions without explicit approval.
 - If a requirement is ambiguous, ask before making significant assumptions.
 
@@ -121,6 +123,9 @@ The current phase (Phase 1.0 — Performance & Observability) adds:
 - Database access-path inspection (SQL, query plans, indexes, HikariCP), changes only
   when justified by evidence.
 
-Out of scope: Kafka/click analytics, Redis, custom short codes, authentication, web UI,
-rate limiting, batch API, QR codes, microservices, Kubernetes, distributed tracing,
-background cleanup, and any new business functionality.
+Out of scope: Kafka/click analytics, Redis, custom short codes, authentication, web UI
+served by the backend, rate limiting, batch API, QR codes, microservices, Kubernetes,
+distributed tracing, background cleanup, and any new business functionality.
+
+The browser UI is developed separately in `shortly-front`. The only backend support for
+it is the CORS configuration for `/api/**` (docs/requirements.md §3.6).

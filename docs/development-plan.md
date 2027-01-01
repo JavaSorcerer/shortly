@@ -22,6 +22,11 @@ Changelog:
 New dependencies are added only with explicit approval (AGENTS.md rule). No future stage
 is implemented prematurely.
 
+Separate frontend client (2027-01-01): the browser UI is developed in its own project
+`shortly-front` (React + TypeScript + Vite), consuming the existing API. Backend work is
+limited to CORS for `/api/**` (docs/requirements.md §3.6, docs/architecture.md §6c);
+no endpoints or business functionality were added.
+
 ## 2. Stage 1 — MVP: Task Sequence
 
 | # | Task | Artifact | Depends on |
